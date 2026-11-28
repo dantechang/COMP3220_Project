@@ -6,7 +6,6 @@ import clinic.service.DoctorService;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-// AI-assisted test code: ChatGPT.
 public class DoctorCheck {
 
     private static int passed = 0;

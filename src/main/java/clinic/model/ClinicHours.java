@@ -1,8 +1,10 @@
 package clinic.model;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -11,14 +13,35 @@ import java.util.List;
  * D2 change: in D1 the slots were hard-coded strings inside the UI and
  * any date (past, weekend) could be booked. These are business rules,
  * so they now live in the model.
+ *
+ * D3 change: the clinic is open 8:00 AM to 4:00 PM with 30-minute
+ * appointments (16 slots per doctor per day). The slots are generated
+ * from these three rules instead of being listed by hand, so changing
+ * the hours or slot length only means changing one constant.
  */
 public final class ClinicHours {
 
-    private static final List<LocalTime> STANDARD_SLOTS = List.of(
-            LocalTime.of(9, 0), LocalTime.of(10, 0), LocalTime.of(11, 0),
-            LocalTime.of(13, 0), LocalTime.of(14, 0), LocalTime.of(15, 0));
+    public static final LocalTime OPENING_TIME = LocalTime.of(8, 0);
+    public static final LocalTime CLOSING_TIME = LocalTime.of(16, 0);
+    public static final Duration SLOT_LENGTH = Duration.ofMinutes(30);
+
+    private static final List<LocalTime> STANDARD_SLOTS = generateSlots();
 
     private ClinicHours() {
+    }
+
+    /**
+     * Builds every appointment start time from opening until the last slot
+     * that still ends by closing time. 4:00 PM itself is not a start time.
+     */
+    private static List<LocalTime> generateSlots() {
+        List<LocalTime> slots = new ArrayList<>();
+        LocalTime start = OPENING_TIME;
+        while (!start.plus(SLOT_LENGTH).isAfter(CLOSING_TIME)) {
+            slots.add(start);
+            start = start.plus(SLOT_LENGTH);
+        }
+        return List.copyOf(slots); // unmodifiable: callers cannot change the schedule
     }
 
     /** Unmodifiable list of the daily appointment start times. */

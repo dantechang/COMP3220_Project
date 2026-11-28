@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -84,6 +85,21 @@ public class AppointmentService {
                 && LocalDateTime.of(date, ClinicHours.getLastSlot()).isAfter(LocalDateTime.now(clock));
     }
 
+    /** Cancels an appointment so its slot can be booked again. */
+    public Appointment cancelAppointment(int appointmentId) {
+        Appointment appointment = appointments.findById(appointmentId)
+                .orElseThrow(() -> new BookingException("No appointment with ID " + appointmentId));
+        if (!appointment.isActive()) {
+            throw new BookingException("Appointment " + appointmentId + " is already cancelled");
+        }
+        if (!appointment.getStart().isAfter(LocalDateTime.now(clock))) {
+            throw new BookingException("Appointment " + appointmentId
+                    + " has already started or taken place, so it cannot be cancelled");
+        }
+        appointment.cancel();
+        return appointment;
+    }
+
     /** Slots for this doctor and day that are still free and in the future. */
     public List<LocalTime> getAvailableTimes(Doctor doctor, LocalDate date) {
         if (doctor == null || !isBookableDate(date)) {
@@ -94,6 +110,19 @@ public class AppointmentService {
                 .filter(t -> LocalDateTime.of(date, t).isAfter(now))
                 .filter(t -> !isDoctorBooked(doctor, date, t))
                 .toList();
+    }
+
+    /** Read-only list sorted by date and time; callers cannot add or remove appointments through it. */
+    public List<Appointment> getAllAppointments() {
+        return appointments.findAll().stream()
+                .sorted(Comparator.comparing(Appointment::getStart)
+                        .thenComparing(Appointment::getAppointmentId))
+                .toList();
+    }
+
+    /** Booked (not cancelled) appointments only, sorted by date and time. */
+    public List<Appointment> getActiveAppointments() {
+        return getAllAppointments().stream().filter(Appointment::isActive).toList();
     }
 
     public List<LocalTime> getBookableTimes() {

@@ -168,8 +168,15 @@ public class BookingView {
                 first.getText(), last.getText(), dob.getValue(),
                 phone.getText(), email.getText(),
                 date.getValue(), time.getValue());
+
+	        LocalTime selectedTime = time.getValue();
         show(result);
         refresh();
+
+               if (!result.success() && selectedTime != null && 			time.getItems().contains(selectedTime)) {
+                time.setValue(selectedTime);
+        }
+
     }
 
     private void onCancel() {

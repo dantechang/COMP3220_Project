@@ -57,6 +57,50 @@ public class DoctorCheck {
         check("No more than 10 unique sample doctor specialties",
             specialties <= InMemoryDoctorRepository.MAX_SPECIALTIES);
 
+        // ----- Specialty browsing tests (D3) -----
+        List<String> specialtyList = service.getSpecialties();
+
+        check("Specialties listed once each",
+            specialtyList.size() == 10
+            && specialtyList.stream().distinct().count() == specialtyList.size());
+
+        check("Specialties in alphabetical order",
+            specialtyList.get(0).equals("Cardiology")
+            && specialtyList.get(9).equals("Psychiatry"));
+
+        check("Cardiology has Wilson and Harris",
+            service.getDoctorsBySpecialty("Cardiology").stream()
+                .map(Doctor::getLastName).toList()
+                .equals(List.of("Wilson", "Harris")));
+
+        check("Specialty search ignores case and spaces",
+            service.getDoctorsBySpecialty("  cardiology ").size() == 2);
+
+        check("Unknown specialty gives empty list",
+            service.getDoctorsBySpecialty("Urology").isEmpty());
+
+        check("Blank specialty rejected",
+            rejects(() -> service.getDoctorsBySpecialty(" "))
+            && rejects(() -> service.getDoctorsBySpecialty(null)));
+
+        check("Specialty lists cannot be modified",
+            rejects(UnsupportedOperationException.class,
+                () -> service.getSpecialties().clear())
+            && rejects(UnsupportedOperationException.class,
+                () -> service.getDoctorsBySpecialty("Cardiology").clear()));
+
+        DoctorRepository mixedCase = new InMemoryDoctorRepository();
+        mixedCase.add(new Doctor(1, "Ann", "One", "Cardiology"));
+        mixedCase.add(new Doctor(2, "Ben", "Two", "cardiology"));
+        mixedCase.add(new Doctor(3, "Cal", "Three", "CARDIOLOGY"));
+        DoctorService mixedService = new DoctorService(mixedCase);
+
+        check("Specialties differing only in case listed once",
+            mixedService.getSpecialties().equals(List.of("Cardiology")));
+
+        check("Filtering by Cardiology finds all three spellings",
+            mixedService.getDoctorsBySpecialty("Cardiology").size() == 3);
+
         // ----- Constructor validation tests -----
         check("Invalid doctor ID rejected",
             rejects(() -> new Doctor(0, "A", "B", "Cardiology")));

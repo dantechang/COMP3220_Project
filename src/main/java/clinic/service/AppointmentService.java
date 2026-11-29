@@ -97,6 +97,7 @@ public class AppointmentService {
                     + " has already started or taken place, so it cannot be cancelled");
         }
         appointment.cancel();
+        appointments.update(appointment);
         return appointment;
     }
 

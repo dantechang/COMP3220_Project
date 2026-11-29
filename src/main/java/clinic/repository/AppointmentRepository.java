@@ -13,6 +13,9 @@ public interface AppointmentRepository {
 
     void add(Appointment appointment);
 
+    /** Saves changes to a stored appointment, e.g. after it is cancelled. */
+    void update(Appointment appointment);
+
     Optional<Appointment> findById(int appointmentId);
 
     /** All appointments (any status) for one doctor on one day. */

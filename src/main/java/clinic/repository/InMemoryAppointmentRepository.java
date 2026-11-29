@@ -28,6 +28,14 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
     }
 
     @Override
+    public void update(Appointment appointment) {
+        if (appointment == null || !appointments.containsKey(appointment.getAppointmentId())) {
+            throw new IllegalArgumentException("No stored appointment to update");
+        }
+        appointments.put(appointment.getAppointmentId(), appointment);
+    }
+
+    @Override
     public Optional<Appointment> findById(int appointmentId) {
         return Optional.ofNullable(appointments.get(appointmentId));
     }

@@ -5,6 +5,9 @@ import clinic.model.Doctor;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DateCell;
@@ -52,6 +55,7 @@ public class BookingView {
 
     private final BookingController controller;
 
+    private final TextField healthCard = new TextField();
     private final ListView<Doctor> docList = new ListView<>();
     private final TextField first = new TextField();
     private final TextField last = new TextField();
@@ -70,7 +74,18 @@ public class BookingView {
     }
 
     public Parent build() {
+        ComboBox<String> specialty = new ComboBox<>();
+        specialty.getItems().add("All specialties");
+        specialty.getItems().addAll(controller.getSpecialties());
+        specialty.getSelectionModel().selectFirst();
         docList.getItems().setAll(controller.getDoctors());
+        specialty.setOnAction(event -> {
+            docList.getSelectionModel().clearSelection();
+            docList.getItems().setAll(specialty.getSelectionModel().getSelectedIndex() == 0
+                    ? controller.getDoctors() : controller.getDoctorsBySpecialty(specialty.getValue()));
+            refreshTimes();
+        });
+        healthCard.setPromptText("10 digits, optional 2-letter version");
         docList.setPrefHeight(150);
         docList.setMinHeight(150);
 
@@ -117,31 +132,34 @@ public class BookingView {
         Button cancelBtn = new Button("Cancel Selected Appointment");
         cancelBtn.setOnAction(e -> onCancel());
         // Cancelled appointments stay on record but are hidden unless asked for
-        showCancelled.setOnAction(e -> refresh());
+        showCancelled.setOnAction(e -> refreshAppointmentList());
 
         GridPane details = new GridPane();
         details.setHgap(10);
         details.setVgap(6);
-        ColumnConstraints labels = new ColumnConstraints(110);
+        ColumnConstraints labels = new ColumnConstraints(145);
         ColumnConstraints fields = new ColumnConstraints();
         fields.setHgrow(Priority.ALWAYS);
         details.getColumnConstraints().addAll(labels, fields);
-        details.addRow(0, new Label("First name *"), first);
-        details.addRow(1, new Label("Last name *"), last);
-        details.addRow(2, new Label("Date of birth *"), dob);
-        details.addRow(3, new Label("Phone *"), phone);
-        details.addRow(4, new Label("Email"), email);
-        details.addRow(5, new Label("Date *"), date);
-        details.addRow(6, new Label("Time *"), time);
-        details.add(timeHint, 1, 7);
+        details.addRow(0, new Label("Health card number *"), healthCard);
+        details.addRow(1, new Label("First name *"), first);
+        details.addRow(2, new Label("Last name *"), last);
+        details.addRow(3, new Label("Date of birth *"), dob);
+        details.addRow(4, new Label("Phone *"), phone);
+        details.addRow(5, new Label("Email"), email);
+        details.addRow(6, new Label("Date *"), date);
+        details.addRow(7, new Label("Time *"), time);
+        details.add(timeHint, 1, 8);
 
         VBox root = new VBox(8,
+                new Label("Specialty"), specialty,
                 new Label("Choose a doctor:"), docList,
                 new Label("Your details and appointment:"), details,
                 bookBtn, msg,
                 new HBox(20, new Label("Booked appointments:"), showCancelled), apptList,
                 cancelBtn);
         root.setPadding(new Insets(15));
+        refresh();
         return root;
     }
 
@@ -165,7 +183,7 @@ public class BookingView {
         }
         BookingResult result = controller.book(
                 docList.getSelectionModel().getSelectedItem(),
-                first.getText(), last.getText(), dob.getValue(),
+                healthCard.getText(), first.getText(), last.getText(), dob.getValue(),
                 phone.getText(), email.getText(),
                 date.getValue(), time.getValue());
 
@@ -180,8 +198,29 @@ public class BookingView {
     }
 
     private void onCancel() {
-        show(controller.cancel(apptList.getSelectionModel().getSelectedItem()));
-        refresh();
+        Appointment selected = apptList.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            show(BookingResult.error("Select an appointment to cancel."));
+            return;
+        }
+
+        ButtonType keep = new ButtonType("Keep appointment", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType cancel = new ButtonType("Confirm cancellation", ButtonBar.ButtonData.OTHER);
+
+        Alert dialog = new Alert(Alert.AlertType.CONFIRMATION, "", keep, cancel);
+        dialog.initOwner(apptList.getScene().getWindow());
+        dialog.setTitle("Cancel appointment");
+        dialog.setHeaderText("Cancel this appointment?");
+        dialog.setContentText(selected.getDoctor() + " on " + selected.getDate()
+                + " at " + selected.getTime());
+
+        Button keepButton = (Button) dialog.getDialogPane().lookupButton(keep);
+        keepButton.setDefaultButton(true);
+
+        if (dialog.showAndWait().orElse(keep) == cancel) {
+            show(controller.cancel(selected));
+            refresh();
+        }
     }
 
     private void show(BookingResult result) {
@@ -189,8 +228,12 @@ public class BookingView {
         msg.setStyle(result.success() ? OK_STYLE : ERROR_STYLE);
     }
 
-    private void refresh() {
+   private void refreshAppointmentList() {
         apptList.getItems().setAll(controller.getAppointments(showCancelled.isSelected()));
+    }
+
+    private void refresh() {
+        refreshAppointmentList();
         refreshTimes();
     }
 

@@ -30,7 +30,8 @@ public class ClinicApp extends Application {
 
         var screen = new ScrollPane(new BookingView(controller).build());
         screen.setFitToWidth(true);
-        stage.setTitle("Clinic Booking");
+        // The screen is used by the clinic's receptionist, who books and cancels for patients
+        stage.setTitle("Clinic Booking - Reception");
         stage.setScene(new Scene(screen, 540, 720));
         stage.show();
     }

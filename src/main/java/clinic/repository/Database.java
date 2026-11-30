@@ -133,6 +133,9 @@ public class Database implements Transactions, AutoCloseable {
             st.execute("""
                     CREATE UNIQUE INDEX IF NOT EXISTS one_booking_per_doctor_slot
                     ON appointments (doctor_id, appt_date, appt_time) WHERE status = 'BOOKED'""");
+            // Indexes for the day / patient queries, so SQLite finds the rows without a full scan
+            st.execute("CREATE INDEX IF NOT EXISTS appointments_by_day ON appointments (appt_date, doctor_id)");
+            st.execute("CREATE INDEX IF NOT EXISTS appointments_by_patient ON appointments (patient_id, appt_date)");
             st.execute("""
                     CREATE UNIQUE INDEX IF NOT EXISTS one_booking_per_patient_slot
                     ON appointments (patient_id, appt_date, appt_time) WHERE status = 'BOOKED'""");

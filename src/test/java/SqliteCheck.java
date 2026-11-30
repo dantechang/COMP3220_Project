@@ -30,8 +30,8 @@ public class SqliteCheck {
             ps.registerPatient("9876 543 217 AB", "Jean-Luc", "O'Neil", dob, "(519) 555-0100", "jl@uwindsor.ca");
             ps.registerPatient("1234567897", "Ana", "Lee", dob, "519-555-0101", "");
             check("database file and folder created", Files.exists(file));
-            check("2 patients stored", ps.getAllPatients().size() == 2);
-            check("apostrophe in name stored safely", ps.getAllPatients().get(0).getLastName().equals("O'Neil"));
+            check("2 patients stored", ps.countPatients() == 2);
+            check("apostrophe in name stored safely", ps.findExisting("9876543217").orElseThrow().getLastName().equals("O'Neil"));
             check("duplicate card refused by repository",
                   throwsIAE(() -> new SqlitePatientRepository(db).add(new Patient(50, "9876543217", "X", "Y", dob, "519-555-0102", "")), "already registered"));
         }
@@ -40,14 +40,14 @@ public class SqliteCheck {
         try (Database db = new Database(file)) {
             SqlitePatientRepository repo = new SqlitePatientRepository(db);
             PatientService ps = new PatientService(repo, clock);
-            check("patients still there after reopening", ps.getAllPatients().size() == 2);
+            check("patients still there after reopening", ps.countPatients() == 2);
             Patient jl = repo.findByHealthNumber("9876543217").orElseThrow();
             check("all fields reloaded", jl.getFullName().equals("Jean-Luc O'Neil") && jl.getDateOfBirth().equals(dob)
                   && jl.getPhone().equals("519-555-0100") && jl.getEmail().equals("jl@uwindsor.ca")
                   && jl.getVersionCode().equals("AB") && jl.getPatientId() == 1);
             check("IDs continue after reopening", repo.nextId() == 3);
             Patient back = ps.findOrRegisterPatient("9876543217CD", "jean-luc", "o'neil", dob, "519-555-0199", "new@mail.com");
-            check("returning patient recognised from database", back.getPatientId() == 1 && ps.getAllPatients().size() == 2);
+            check("returning patient recognised from database", back.getPatientId() == 1 && ps.countPatients() == 2);
             check("wrong name refused for stored card",
                   throwsIAE(() -> ps.findOrRegisterPatient("9876543217", "Eve", "X", dob, "519-555-0100", ""), "different name"));
             check("SQL-looking text is just data", repo.findByHealthNumber("' OR '1'='1").isEmpty());
@@ -73,19 +73,19 @@ public class SqliteCheck {
             Appointment a2 = as.bookAppointment(ana, wilson, thu, nine);
             as.bookAppointment(ana, marsh, thu, ten);
             as.cancelAppointment(a2.getAppointmentId());
-            check("3 appointments stored, IDs 1-3", as.getAllAppointments().size() == 3 && a1.getAppointmentId() == 1);
+            check("3 appointments stored, IDs 1-3", as.getAppointmentsForDay(thu, null, true).size() == 3 && a1.getAppointmentId() == 1);
         }
         try (Database db = new Database(file)) {
             PatientRepository pr = new SqlitePatientRepository(db);
             SqliteAppointmentRepository ar = new SqliteAppointmentRepository(db, pr, docs);
             AppointmentService as = new AppointmentService(ar, clock);
-            List<Appointment> all = as.getAllAppointments();
+            List<Appointment> all = as.getAppointmentsForDay(thu, null, true);
             check("appointments still there after reopening", all.size() == 3);
             Appointment r1 = ar.findById(1).orElseThrow();
             check("appointment fields reloaded", r1.getPatient().getFullName().equals("Jean-Luc O'Neil")
                   && r1.getDoctor().getDoctorId() == 1 && r1.getDate().equals(thu) && r1.getTime().equals(nine));
             check("cancellation saved", ar.findById(2).orElseThrow().getStatus() == AppointmentStatus.CANCELLED
-                  && as.getActiveAppointments().size() == 2);
+                  && as.getAppointmentsForDay(thu, null, false).size() == 2);
             check("cancelled slot is free after reopening", as.getAvailableTimes(wilson, thu).contains(nine));
             check("booked slot still blocked after reopening", !as.getAvailableTimes(marsh, thu).contains(nine));
             boolean blocked = false;
@@ -102,7 +102,7 @@ public class SqliteCheck {
                   ar.add(new Appointment(98, pr.findById(1).orElseThrow(), wilson, thu, nine))));
             check("unknown doctor on load reported", throwsDae(() -> {
                   InMemoryDoctorRepository none = new InMemoryDoctorRepository();
-                  new SqliteAppointmentRepository(db, pr, none).findAll(); }));
+                  new SqliteAppointmentRepository(db, pr, none).findForDay(thu, null, true); }));
         }
 
         // --- Transactions: a failed booking leaves nothing behind
@@ -132,7 +132,7 @@ public class SqliteCheck {
             clinic.ui.BookingResult r = c.book(marsh, "4024007108", "Dee", "Ray", dob, "519-555-0104", "", thu, nine);
             check("failed save reported to the user", !r.success() && r.message().contains("could not be saved"));
             check("failed save left no half-registered patient", pr.findByHealthNumber("4024007108").isEmpty());
-            check("database still usable after a rollback", pr.findAll().size() == 2);
+            check("database still usable after a rollback", pr.count() == 2);
         }
 
         // --- Corrupted saved data gives a clear error, not a crash
@@ -144,7 +144,7 @@ public class SqliteCheck {
                 st.execute("UPDATE patients SET phone = 'garbage' WHERE patient_id = 1");
             }
             check("bad appointment row reported as DataAccessException", throwsDae(() ->
-                  new SqliteAppointmentRepository(db, new SqlitePatientRepository(db), docs).findAll()));
+                  new SqliteAppointmentRepository(db, new SqlitePatientRepository(db), docs).findById(1)));
             boolean clear = false;
             try { pr.findById(1); } catch (DataAccessException e) { clear = e.getMessage().contains("patient 1 is not valid"); }
             check("bad patient row reported with its ID", clear);
@@ -153,7 +153,7 @@ public class SqliteCheck {
         // --- In-memory database for tests
         try (Database mem = Database.inMemory()) {
             SqlitePatientRepository repo = new SqlitePatientRepository(mem);
-            check("in-memory database starts empty", repo.findAll().isEmpty() && repo.nextId() == 1);
+            check("in-memory database starts empty", repo.count() == 0 && repo.nextId() == 1);
             check("update of unknown patient refused", throwsIAE(() -> repo.update(new Patient(9, "9876543217", "A", "B", dob, "519-555-0100", "")), "not stored"));
         }
 

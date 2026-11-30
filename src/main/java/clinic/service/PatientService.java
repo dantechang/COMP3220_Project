@@ -91,8 +91,8 @@ public class PatientService {
         }
     }
 
-    public List<Patient> getAllPatients() {
-        return patients.findAll();
+    public int countPatients() {
+        return patients.count();
     }
 
     private void requireValid(String healthCard, String firstName, String lastName,

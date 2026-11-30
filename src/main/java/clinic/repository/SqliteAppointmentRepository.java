@@ -21,7 +21,8 @@ import java.util.Optional;
 /**
  * Stores appointments in the SQLite "appointments" table.
  *
- * D3: same interface as InMemoryAppointmentRepository, so AppointmentService only
+ * D3: queries are always limited to one day, doctor or patient; the table is never
+ * loaded as a whole. Same interface as InMemoryAppointmentRepository, so AppointmentService only
  * needed one change (saving a cancellation with update()). A row stores the patient
  * and doctor IDs; the full Patient and Doctor objects are looked up through their
  * own repositories when the row is loaded.
@@ -100,18 +101,32 @@ public class SqliteAppointmentRepository implements AppointmentRepository {
     }
 
     @Override
-    public List<Appointment> findByPatient(int patientId) {
-        return query("WHERE patient_id = ?", patientId);
+    public List<Appointment> findByPatientAndDate(int patientId, LocalDate date) {
+        return query("WHERE patient_id = ? AND appt_date = ?", patientId, date.toString());
     }
 
+    /** Only the requested day (and doctor / status) is read from the database. */
     @Override
-    public List<Appointment> findAll() {
-        return query("");
+    public List<Appointment> findForDay(LocalDate date, Integer doctorId, boolean includeCancelled) {
+        StringBuilder where = new StringBuilder("WHERE appt_date = ?");
+        List<Object> params = new ArrayList<>(List.of(date.toString()));
+        if (doctorId != null) {
+            where.append(" AND doctor_id = ?");
+            params.add(doctorId);
+        }
+        if (!includeCancelled) {
+            where.append(" AND status = 'BOOKED'");
+        }
+        return query(where.toString(), params.toArray());
     }
 
-    /** Runs SELECT ... with the given WHERE clause and parameters; results ordered by ID. */
+    /**
+     * Runs SELECT ... with the given WHERE clause and parameters, ordered by time.
+     * Every caller passes a WHERE clause: there is deliberately no "load everything" query.
+     */
     private List<Appointment> query(String where, Object... params) {
-        String sql = "SELECT " + COLUMNS + " FROM appointments " + where + " ORDER BY appointment_id";
+        String sql = "SELECT " + COLUMNS + " FROM appointments " + where
+                + " ORDER BY appt_date, appt_time, appointment_id";
         List<Appointment> result = new ArrayList<>();
         Map<Integer, Patient> patientCache = new HashMap<>(); // one lookup per patient, not per row
         try (PreparedStatement st = db.prepareStatement(sql)) {

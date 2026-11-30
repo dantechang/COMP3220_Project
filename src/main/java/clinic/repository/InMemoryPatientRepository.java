@@ -56,7 +56,7 @@ public class InMemoryPatientRepository implements PatientRepository {
     }
 
     @Override
-    public List<Patient> findAll() {
-        return List.copyOf(patients.values());
+    public int count() {
+        return patients.size();
     }
 }

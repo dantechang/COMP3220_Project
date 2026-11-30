@@ -10,7 +10,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -116,17 +115,17 @@ public class AppointmentService {
                 .toList();
     }
 
-    /** Read-only list sorted by date and time; callers cannot add or remove appointments through it. */
-    public List<Appointment> getAllAppointments() {
-        return appointments.findAll().stream()
-                .sorted(Comparator.comparing(Appointment::getStart)
-                        .thenComparing(Appointment::getAppointmentId))
-                .toList();
-    }
-
-    /** Booked (not cancelled) appointments only, sorted by date and time. */
-    public List<Appointment> getActiveAppointments() {
-        return getAllAppointments().stream().filter(Appointment::isActive).toList();
+    /**
+     * The receptionist's schedule for one day: every doctor, or only {@code doctor} if not null.
+     * Cancelled appointments are included only when asked for. Read-only list, ordered by time.
+     * D3: replaces getAllAppointments()/getActiveAppointments(), which loaded every appointment
+     * ever made and filtered them in Java.
+     */
+    public List<Appointment> getAppointmentsForDay(LocalDate date, Doctor doctor, boolean includeCancelled) {
+        if (date == null) {
+            return List.of();
+        }
+        return appointments.findForDay(date, doctor == null ? null : doctor.getDoctorId(), includeCancelled);
     }
 
     public List<LocalTime> getBookableTimes() {
@@ -139,7 +138,8 @@ public class AppointmentService {
     }
 
     private boolean hasPatientConflict(Patient patient, LocalDate date, LocalTime time) {
-        return appointments.findByPatient(patient.getPatientId()).stream()
+        // only that day is read, not the patient's whole history
+        return appointments.findByPatientAndDate(patient.getPatientId(), date).stream()
                 .anyMatch(a -> a.isActive() && a.getDate().equals(date) && a.getTime().equals(time));
     }
 }

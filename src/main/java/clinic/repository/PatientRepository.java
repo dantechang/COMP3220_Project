@@ -29,6 +29,6 @@ public interface PatientRepository {
     /** Finds the patient with this 10-digit health number. */
     Optional<Patient> findByHealthNumber(String healthNumber);
 
-    /** Read-only snapshot of all patients. */
-    List<Patient> findAll();
+    /** Number of registered patients. D3: replaces findAll(), which loaded the whole table. */
+    int count();
 }

@@ -8,8 +8,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -91,18 +89,15 @@ public class SqlitePatientRepository implements PatientRepository {
         return queryOne("SELECT " + COLUMNS + " FROM patients WHERE health_number = ?", healthNumber);
     }
 
+    /** Counted by the database; no patient rows are loaded. */
     @Override
-    public List<Patient> findAll() {
-        List<Patient> result = new ArrayList<>();
+    public int count() {
         try (Statement st = db.createStatement();
-             ResultSet rs = st.executeQuery("SELECT " + COLUMNS + " FROM patients ORDER BY patient_id")) {
-            while (rs.next()) {
-                result.add(toPatient(rs));
-            }
+             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM patients")) {
+            return rs.getInt(1);
         } catch (SQLException e) {
-            throw new DataAccessException("Could not load patients", e);
+            throw new DataAccessException("Could not count patients", e);
         }
-        return List.copyOf(result);
     }
 
     private Optional<Patient> queryOne(String sql, Object key) {

@@ -64,7 +64,7 @@ public class IntegrityCheck {
         check("cancelling returns a copy; original still BOOKED", appt.isActive() && !cancelled.isActive()
               && cancelled.getAppointmentId() == 1 && cancelled.getPatient().equals(p));
         boolean ro = false;
-        try { new InMemoryPatientRepository().findAll().add(p); } catch (UnsupportedOperationException e) { ro = true; }
+        try { new InMemoryAppointmentRepository().findForDay(THU, null, true).add(appt); } catch (UnsupportedOperationException e) { ro = true; }
         check("repository lists are read-only", ro);
         boolean slotsRo = false;
         try { ClinicHours.getStandardSlots().clear(); } catch (UnsupportedOperationException e) { slotsRo = true; }
@@ -99,7 +99,7 @@ public class IntegrityCheck {
         // a) slot already taken -> new patient NOT registered
         BookingResult r = s.c.book(marsh, BO, "Bo", "Kim", DOB, "519-555-0102", "", THU, NINE);
         check("taken slot refused", !r.success() && r.message().contains("already booked"));
-        check("taken slot: Bo not registered", s.ps.findExisting(BO).isEmpty() && s.ps.getAllPatients().size() == 1);
+        check("taken slot: Bo not registered", s.ps.findExisting(BO).isEmpty() && s.ps.countPatients() == 1);
 
         // b) past slot / weekend -> not registered
         check("past slot: Bo not registered", !s.c.book(wilson, BO, "Bo", "Kim", DOB, "519-555-0102", "", WED, NINE).success() && s.ps.findExisting(BO).isEmpty());
@@ -144,14 +144,14 @@ public class IntegrityCheck {
         Doctor marsh = s.doc(1);
         s.c.book(marsh, ANA, "Ana", "Lee", DOB, PH, "", THU, NINE);
         s.c.book(marsh, BO, "Bo", "Kim", DOB, "519-555-0102", "", THU, ELEVEN);
-        Appointment first = s.c.getAppointments(false).get(0);
+        Appointment first = s.c.getAppointments(THU, null, false).get(0);
 
         BookingResult r = s.c.cancel(first);
         check("cancel through controller", r.success());
         check("cancelled status saved", statusOf(s, 1) == AppointmentStatus.CANCELLED);
         check("other appointment untouched", statusOf(s, 2) == AppointmentStatus.BOOKED);
         check("list without cancelled shows 1, with cancelled shows 2",
-              s.c.getAppointments(false).size() == 1 && s.c.getAppointments(true).size() == 2);
+              s.c.getAppointments(THU, null, false).size() == 1 && s.c.getAppointments(THU, null, true).size() == 2);
         check("cancel the same (stale) list item again refused", !s.c.cancel(first).success() && s.c.cancel(first).message().contains("already cancelled"));
         check("freed slot offered again", s.c.getAvailableTimes(marsh, THU).contains(NINE));
         check("same patient can rebook the freed slot", s.c.book(marsh, ANA, "Ana", "Lee", DOB, PH, "", THU, NINE).success());

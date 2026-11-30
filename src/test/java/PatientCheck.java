@@ -83,9 +83,9 @@ public class PatientCheck {
         PatientService ps = new PatientService(new InMemoryPatientRepository(), clock);
         Patient mary = ps.registerPatient(CARD + "AB", "Mary Ann", "Lee", DOB, PH, "");
         check("registerPatient refuses a registered card",
-              throwsIAE(() -> ps.registerPatient("9876 543 217", "Someone", "Else", DOB, "519-555-0199", ""), "already registered") && ps.getAllPatients().size() == 1);
+              throwsIAE(() -> ps.registerPatient("9876 543 217", "Someone", "Else", DOB, "519-555-0199", ""), "already registered") && ps.countPatients() == 1);
         Patient again = ps.findOrRegisterPatient("9876-543-217", "  MARY   ANN ", "lee", DOB, "519-555-0199", "");
-        check("returning patient found by card (spaces/case ignored)", again.equals(mary) && ps.getAllPatients().size() == 1);
+        check("returning patient found by card (spaces/case ignored)", again.equals(mary) && ps.countPatients() == 1);
         check("returning patient phone updated and saved", stored(ps).getPhone().equals("519-555-0199"));
         ps.findOrRegisterPatient(CARD + "CD", "Mary Ann", "Lee", DOB, PH, "");
         check("returning patient with reissued card: version updated", stored(ps).getVersionCode().equals("CD"));
@@ -97,7 +97,7 @@ public class PatientCheck {
               throwsIAE(() -> ps.findOrRegisterPatient(CARD, "Eve", "Lee", DOB, PH, ""), "different") && !failMessage(ps).contains("Mary"));
         check("refusal leaves contact unchanged", stored(ps).getPhone().equals(PH));
         Patient twin = ps.findOrRegisterPatient(CARD2, "Mary Ann", "Lee", DOB, "519-555-2222", "");
-        check("same name + DOB but different card = different patient (D2 merged them)", !twin.equals(mary) && ps.getAllPatients().size() == 2);
+        check("same name + DOB but different card = different patient (D2 merged them)", !twin.equals(mary) && ps.countPatients() == 2);
         check("blank email keeps old email", ps.findOrRegisterPatient(CARD, "Mary Ann", "Lee", DOB, PH, "m@x.com").equals(mary)
               && ps.findOrRegisterPatient(CARD, "Mary Ann", "Lee", DOB, PH, "").getEmail().equals("m@x.com"));
         check("invalid update leaves record unchanged",

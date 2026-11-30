@@ -31,8 +31,11 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * The booking screen. Only builds controls and forwards user actions
+ * The clinic receptionist's booking screen. Only builds controls and forwards user actions
  * to the controller (D2 change: no data or business logic here).
+ * D3: it is a staff screen, not a patient self-service screen, so staff can book and cancel
+ * for any patient; the cancel dialog shows whose appointment it is. The appointment list
+ * shows one day at a time, loaded from the database by date.
  */
 public class BookingView {
 
@@ -68,6 +71,7 @@ public class BookingView {
     private final Label msg = new Label();
     private final ListView<Appointment> apptList = new ListView<>();
     private final CheckBox showCancelled = new CheckBox("Show cancelled");
+    private final Label apptHeading = new Label();
 
     public BookingView(BookingController controller) {
         this.controller = controller;
@@ -106,8 +110,9 @@ public class BookingView {
         date.setValue(nextBookableDate());
 
         setUpTimeBox();
-        docList.getSelectionModel().selectedItemProperty().addListener((obs, o, n) -> refreshTimes());
-        date.valueProperty().addListener((obs, o, n) -> refreshTimes());
+        // The time list and the day's appointment list follow the chosen doctor and date
+        docList.getSelectionModel().selectedItemProperty().addListener((obs, o, n) -> refresh());
+        date.valueProperty().addListener((obs, o, n) -> refresh());
         refreshTimes();
 
         timeHint.setWrapText(true);
@@ -116,7 +121,7 @@ public class BookingView {
         msg.setWrapText(true);
 
         apptList.setPrefHeight(180);
-        apptList.setPlaceholder(new Label("No appointments yet"));
+        apptList.setPlaceholder(new Label("No appointments on this day"));
         apptList.setCellFactory(p -> new ListCell<>() {
             @Override
             protected void updateItem(Appointment a, boolean empty) {
@@ -154,9 +159,9 @@ public class BookingView {
         VBox root = new VBox(8,
                 new Label("Specialty"), specialty,
                 new Label("Choose a doctor:"), docList,
-                new Label("Your details and appointment:"), details,
+                new Label("Patient details and appointment:"), details,
                 bookBtn, msg,
-                new HBox(20, new Label("Booked appointments:"), showCancelled), apptList,
+                new HBox(20, apptHeading, showCancelled), apptList,
                 cancelBtn);
         root.setPadding(new Insets(15));
         refresh();
@@ -210,9 +215,11 @@ public class BookingView {
         Alert dialog = new Alert(Alert.AlertType.CONFIRMATION, "", keep, cancel);
         dialog.initOwner(apptList.getScene().getWindow());
         dialog.setTitle("Cancel appointment");
-        dialog.setHeaderText("Cancel this appointment?");
-        dialog.setContentText(selected.getDoctor() + " on " + selected.getDate()
-                + " at " + selected.getTime());
+        // Reception screen: show whose appointment it is, so staff confirm with the patient first
+        dialog.setHeaderText("Cancel this appointment for " + selected.getPatient().getFullName() + "?");
+        dialog.setContentText("Health card: " + selected.getPatient().getHealthCardDisplay()
+                + "\n" + selected.getDoctor() + " on " + selected.getDate() + " at " + selected.getTime()
+                + "\n\nConfirm the patient's identity before cancelling.");
 
         Button keepButton = (Button) dialog.getDialogPane().lookupButton(keep);
         keepButton.setDefaultButton(true);
@@ -228,8 +235,16 @@ public class BookingView {
         msg.setStyle(result.success() ? OK_STYLE : ERROR_STYLE);
     }
 
-   private void refreshAppointmentList() {
-        apptList.getItems().setAll(controller.getAppointments(showCancelled.isSelected()));
+    /**
+     * Loads only the selected day's appointments (and only the selected doctor's, if one is
+     * chosen), never the whole appointment history.
+     */
+    private void refreshAppointmentList() {
+        LocalDate day = date.getValue();
+        Doctor doctor = docList.getSelectionModel().getSelectedItem();
+        apptHeading.setText(day == null ? "Appointments:"
+                : "Appointments on " + day + (doctor == null ? " (all doctors):" : " for Dr. " + doctor.getLastName() + ":"));
+        apptList.getItems().setAll(controller.getAppointments(day, doctor, showCancelled.isSelected()));
     }
 
     private void refresh() {

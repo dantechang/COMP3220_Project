@@ -74,8 +74,9 @@ public class BookingController {
         return doctors.getDoctorsBySpecialty(specialty);
     }
 
-    public List<Appointment> getAppointments(boolean includeCancelled) {
-        return includeCancelled ? appointments.getAllAppointments() : appointments.getActiveAppointments();
+    /** One day's appointments for the reception list: all doctors, or only {@code doctor} if chosen. */
+    public List<Appointment> getAppointments(LocalDate day, Doctor doctor, boolean includeCancelled) {
+        return appointments.getAppointmentsForDay(day, doctor, includeCancelled);
     }
 
     public boolean isBookableDate(LocalDate day) {
